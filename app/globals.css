@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #f9f6f0;
+  --grid: #ebe5d9;
+  --surface: #ffffff;
+  --ink: #1f2421;
+  --muted: #5f6761;
+  --sage: #6f8f72;
+  --sage-dark: #4f6b52;
+  --sage-soft: #e7efe8;
+  --highlight: #fff0a6;
+  --trap-bg: #fff2ef;
+  --trap-border: #d96b52;
+  --border: #dcd5c8;
+  --ok-bg: #e7f6ea;
+  --ok-border: #2e8b57;
+  --bad-bg: #fdecec;
+  --bad-border: #c94a4a;
+}
+
+@theme inline {
+  --color-background: var(--bg);
+  --color-foreground: var(--ink);
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+html,
+body {
+  background-color: var(--bg);
+  color: var(--ink);
+}
+
+.paper-grid {
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(to right, var(--grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.study-card {
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 6px 20px rgba(31, 36, 33, 0.06);
+}
+
+.term-highlight {
+  font-weight: 700;
+  background: linear-gradient(transparent 55%, var(--highlight) 55%);
+  display: inline;
+  padding: 0 2px;
+}
+
+.svg-frame svg {
+  max-width: 100%;
+  width: 100%;
+  max-height: 280px;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+}
+
+@media print {
+  .paper-grid {
+    background: #ffffff !important;
+    background-image: none !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-force-open {
+    display: block !important;
+  }
+
+  .study-card {
+    box-shadow: none !important;
+    break-inside: avoid;
+    border-color: #cfc7b8 !important;
+  }
+}
