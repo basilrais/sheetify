@@ -1,18 +1,18 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #f9f6f0;
-  --grid: #ebe5d9;
+  --bg: #faf7f2;
+  --grid: #ede7dc;
   --surface: #ffffff;
   --ink: #1f2421;
-  --muted: #5f6761;
-  --sage: #6f8f72;
-  --sage-dark: #4f6b52;
-  --sage-soft: #e7efe8;
-  --highlight: #fff0a6;
+  --muted: #616862;
+  --sage: #5d7f61;
+  --sage-dark: #4a684e;
+  --sage-soft: #e9f0ea;
+  --highlight: #ffef9f;
   --trap-bg: #fff2ef;
   --trap-border: #d96b52;
-  --border: #dcd5c8;
+  --border: #dfd8cc;
   --ok-bg: #e7f6ea;
   --ok-border: #2e8b57;
   --bad-bg: #fdecec;
@@ -26,6 +26,10 @@
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 html,
 body {
   background-color: var(--bg);
@@ -37,19 +41,19 @@ body {
   background-image:
     linear-gradient(to right, var(--grid) 1px, transparent 1px),
     linear-gradient(to bottom, var(--grid) 1px, transparent 1px);
-  background-size: 24px 24px;
+  background-size: 28px 28px;
 }
 
 .study-card {
   background: var(--surface);
   border: 1.5px solid var(--border);
-  border-radius: 16px;
-  box-shadow: 0 6px 20px rgba(31, 36, 33, 0.06);
+  border-radius: 18px;
+  box-shadow: 0 8px 24px rgba(31, 36, 33, 0.05);
 }
 
 .term-highlight {
   font-weight: 700;
-  background: linear-gradient(transparent 55%, var(--highlight) 55%);
+  background: linear-gradient(transparent 52%, var(--highlight) 52%);
   display: inline;
   padding: 0 2px;
 }

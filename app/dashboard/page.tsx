@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { AppNavbar } from "@/components/AppNavbar";
 import { UploadGenerator } from "@/components/UploadGenerator";
 import { LibraryGrid } from "@/components/LibraryGrid";
+import { PendingSheetImporter } from "@/components/PendingSheetImporter";
 import { getAuthenticatedContext, listUserStudySheets } from "@/lib/data/sheets";
 
 async function DashboardContent() {
@@ -23,6 +24,7 @@ async function DashboardContent() {
         activePath="dashboard"
       />
       <main className="mx-auto w-full max-w-5xl flex-1 space-y-8 px-4 py-8 sm:px-6">
+        <PendingSheetImporter />
         <UploadGenerator usage={ctx.usage} geminiConfigured={geminiConfigured} />
         <LibraryGrid initialSheets={sheets} />
       </main>

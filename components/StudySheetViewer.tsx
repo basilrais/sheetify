@@ -9,7 +9,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Download,
+  Plus,
   Printer,
   RotateCcw,
   Star,
@@ -22,7 +22,9 @@ import type { StudySheetContent, StudySheetRecord } from "@/types/study-sheet";
 
 interface StudySheetViewerProps {
   sheet: StudySheetContent | StudySheetRecord;
-  mode: "saved" | "preview";
+  mode: "saved" | "preview" | "generated";
+  sourceFilename?: string | null;
+  onGenerateAnother?: () => void;
 }
 
 function isSavedSheet(
@@ -31,46 +33,12 @@ function isSavedSheet(
   return "id" in sheet && typeof sheet.id === "string";
 }
 
-function toMarkdown(sheet: StudySheetContent): string {
-  const lines: string[] = [
-    `# ${sheet.title}`,
-    `**Subject:** ${sheet.subject} | **Estimated read:** ~${sheet.estimated_read_minutes} min`,
-    "",
-  ];
-
-  sheet.sections.forEach((sec, index) => {
-    lines.push(`## ${index + 1}. ${sec.heading} (${sec.tag})`);
-    sec.summary_bullets.forEach((b) => lines.push(`- ${b}`));
-    if (sec.key_terms.length) {
-      lines.push("", "### Key Terms");
-      sec.key_terms.forEach((t) => lines.push(`- **${t.term}**: ${t.definition}`));
-    }
-    if (sec.formulas_or_rules.length) {
-      lines.push("", "### Formulas & Rules");
-      sec.formulas_or_rules.forEach((f) => lines.push(`- \`${f}\``));
-    }
-    if (sec.exam_trap) {
-      lines.push("", `> **Exam Trap:** ${sec.exam_trap}`);
-    }
-    lines.push("");
-  });
-
-  if (sheet.quiz.length) {
-    lines.push("## Practice Quiz", "");
-    sheet.quiz.forEach((q, idx) => {
-      lines.push(`${idx + 1}. ${q.question}`);
-      q.options.forEach((opt, oi) => {
-        const mark = oi === q.correct_index ? "[x]" : "[ ]";
-        lines.push(`   - ${mark} ${opt}`);
-      });
-      lines.push(`   *Explanation:* ${q.explanation}`, "");
-    });
-  }
-
-  return lines.join("\n");
-}
-
-export function StudySheetViewer({ sheet, mode }: StudySheetViewerProps) {
+export function StudySheetViewer({
+  sheet,
+  mode,
+  sourceFilename,
+  onGenerateAnother,
+}: StudySheetViewerProps) {
   const router = useRouter();
   const saved = isSavedSheet(sheet);
   const sheetId = saved ? sheet.id : null;
@@ -212,17 +180,6 @@ export function StudySheetViewer({ sheet, mode }: StudySheetViewerProps) {
     void persistUpdate({ is_favorite: next });
   };
 
-  const handleExportMarkdown = () => {
-    const md = toMarkdown(sheet);
-    const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `${sheet.title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "study-sheet"}.md`;
-    anchor.click();
-    URL.revokeObjectURL(url);
-  };
-
   const handleDelete = async () => {
     if (!sheetId || deleting) return;
     const confirmed = window.confirm(
@@ -244,6 +201,7 @@ export function StudySheetViewer({ sheet, mode }: StudySheetViewerProps) {
     }
   };
 
+  const displayFilename = (saved ? sheet.source_filename : sourceFilename) ?? null;
   const totalSections = sheet.sections.length;
   const masteredCount = masteredIds.size;
   const progressPct = totalSections ? Math.round((masteredCount / totalSections) * 100) : 0;
@@ -255,7 +213,7 @@ export function StudySheetViewer({ sheet, mode }: StudySheetViewerProps) {
   );
 
   return (
-    <div className="mx-auto w-full max-w-[860px] space-y-4">
+    <div className="mx-auto w-full max-w-[840px] space-y-4">
       {/* Header Summary Card */}
       <div className="study-card p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -263,23 +221,18 @@ export function StudySheetViewer({ sheet, mode }: StudySheetViewerProps) {
             {mode === "saved" && (
               <Link
                 href="/dashboard"
-                className="no-print inline-flex items-center gap-1 rounded-lg border border-[#dcd5c8] bg-[#fcfaf6] px-2.5 py-1 text-xs font-semibold text-[#5f6761] hover:text-[#1f2421]"
+                className="no-print inline-flex items-center gap-1 rounded-lg border border-[#dfd8cc] bg-[#faf7f2] px-2.5 py-1 text-xs font-semibold text-[#616862] hover:text-[#1f2421]"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 Library
               </Link>
             )}
-            <span className="inline-block rounded-full bg-[#e7efe8] px-3 py-1 text-xs font-bold text-[#4f6b52]">
+            <span className="inline-block rounded-full bg-[#e9f0ea] px-3 py-1 text-xs font-bold text-[#4a684e]">
               {sheet.subject}
             </span>
-            {saved && sheet.source_filename && (
-              <span className="rounded-full border border-[#dcd5c8] bg-[#faf8f3] px-2.5 py-0.5 text-xs text-[#5f6761]">
-                {sheet.source_filename}
-              </span>
-            )}
-            {mode === "preview" && (
-              <span className="rounded-full bg-[#fff0a6] px-2.5 py-0.5 text-xs font-bold text-[#4f4200]">
-                Interactive Sample
+            {displayFilename && (
+              <span className="rounded-full border border-[#dfd8cc] bg-[#faf7f2] px-2.5 py-0.5 text-xs text-[#616862]">
+                {displayFilename}
               </span>
             )}
           </div>
@@ -288,7 +241,7 @@ export function StudySheetViewer({ sheet, mode }: StudySheetViewerProps) {
             {mode === "saved" && (
               <>
                 {syncStatus === "saving" && (
-                  <span className="text-xs font-medium text-[#5f6761]">Saving…</span>
+                  <span className="text-xs font-medium text-[#616862]">Saving…</span>
                 )}
                 {syncStatus === "saved" && (
                   <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#2e8b57]">
@@ -305,8 +258,8 @@ export function StudySheetViewer({ sheet, mode }: StudySheetViewerProps) {
                   title={isFavorite ? "Remove from favorites" : "Pin to top"}
                   className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
                     isFavorite
-                      ? "border-[#e2c95a] bg-[#fff0a6] text-[#4f4200]"
-                      : "border-[#dcd5c8] bg-white text-[#5f6761] hover:text-[#1f2421]"
+                      ? "border-[#e2c95a] bg-[#ffef9f] text-[#4f4200]"
+                      : "border-[#dfd8cc] bg-white text-[#616862] hover:text-[#1f2421]"
                   }`}
                 >
                   <Star className={`h-3.5 w-3.5 ${isFavorite ? "fill-current" : ""}`} />
@@ -315,22 +268,24 @@ export function StudySheetViewer({ sheet, mode }: StudySheetViewerProps) {
               </>
             )}
 
-            <button
-              type="button"
-              onClick={handleExportMarkdown}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#dcd5c8] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1f2421] hover:bg-[#faf8f3] cursor-pointer"
-            >
-              <Download className="h-3.5 w-3.5 text-[#4f6b52]" />
-              Export .md
-            </button>
+            {mode === "generated" && onGenerateAnother && (
+              <button
+                type="button"
+                onClick={onGenerateAnother}
+                className="inline-flex items-center gap-1 rounded-lg border border-[#dfd8cc] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1f2421] hover:bg-[#faf7f2] cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5 text-[#5d7f61]" />
+                New Sheet
+              </button>
+            )}
 
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#dcd5c8] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1f2421] hover:bg-[#faf8f3] cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#dfd8cc] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#1f2421] hover:bg-[#faf7f2] cursor-pointer"
             >
-              <Printer className="h-3.5 w-3.5 text-[#4f6b52]" />
-              Print / PDF
+              <Printer className="h-3.5 w-3.5 text-[#5d7f61]" />
+              Print / Save PDF
             </button>
 
             {mode === "saved" && (
@@ -339,7 +294,7 @@ export function StudySheetViewer({ sheet, mode }: StudySheetViewerProps) {
                 onClick={handleDelete}
                 disabled={deleting}
                 title="Delete study sheet"
-                className="inline-flex items-center gap-1 rounded-lg border border-[#dcd5c8] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#5f6761] hover:border-[#c94a4a]/40 hover:bg-[#fdecec] hover:text-[#9f2c2c] cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#dfd8cc] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#616862] hover:border-[#c94a4a]/40 hover:bg-[#fdecec] hover:text-[#9f2c2c] cursor-pointer disabled:opacity-50"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 Delete
@@ -348,24 +303,24 @@ export function StudySheetViewer({ sheet, mode }: StudySheetViewerProps) {
           </div>
         </div>
 
-        <h1 className="mt-3 text-2xl font-bold tracking-tight text-[#1f2421] sm:text-[26px]">
+        <h2 className="mt-3 text-2xl font-bold tracking-tight text-[#1f2421] sm:text-[26px]">
           {sheet.title}
-        </h1>
-        <p className="mt-1 text-sm text-[#5f6761]">
+        </h2>
+        <p className="mt-1 text-sm text-[#616862]">
           ~{sheet.estimated_read_minutes} min read · {sheet.sections.length} sections ·{" "}
-          {sheet.quiz.length} quiz Qs
+          {sheet.quiz.length} quiz questions
           {bestScore !== null ? ` · Best quiz score: ${bestScore}%` : ""}
         </p>
 
         <div className="no-print mt-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex rounded-xl bg-[#f1ece2] p-1">
+          <div className="inline-flex rounded-xl bg-[#f2ede3] p-1">
             <button
               type="button"
               onClick={() => setActiveTab("sheet")}
               className={`rounded-lg px-4 py-1.5 text-sm font-semibold transition cursor-pointer ${
                 activeTab === "sheet"
                   ? "bg-white text-[#1f2421] shadow-xs"
-                  : "text-[#5f6761] hover:text-[#1f2421]"
+                  : "text-[#616862] hover:text-[#1f2421]"
               }`}
             >
               Study Sheet
@@ -376,7 +331,7 @@ export function StudySheetViewer({ sheet, mode }: StudySheetViewerProps) {
               className={`rounded-lg px-4 py-1.5 text-sm font-semibold transition cursor-pointer ${
                 activeTab === "quiz"
                   ? "bg-white text-[#1f2421] shadow-xs"
-                  : "text-[#5f6761] hover:text-[#1f2421]"
+                  : "text-[#616862] hover:text-[#1f2421]"
               }`}
             >
               Quiz ({sheet.quiz.length})
@@ -387,20 +342,20 @@ export function StudySheetViewer({ sheet, mode }: StudySheetViewerProps) {
             <button
               type="button"
               onClick={toggleExpandAll}
-              className="text-xs font-semibold text-[#4f6b52] hover:underline cursor-pointer"
+              className="text-xs font-semibold text-[#5d7f61] hover:underline cursor-pointer"
             >
               {openSections.size === sheet.sections.length ? "Collapse all" : "Expand all"}
             </button>
           )}
         </div>
 
-        <div className="mt-4 flex items-center gap-3 text-xs font-semibold text-[#5f6761]">
+        <div className="mt-4 flex items-center gap-3 text-xs font-semibold text-[#616862]">
           <span>
             {masteredCount} / {totalSections} mastered
           </span>
           <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#efeae0]">
             <div
-              className="h-full rounded-full bg-[#6f8f72] transition-all duration-300"
+              className="h-full rounded-full bg-[#5d7f61] transition-all duration-300"
               style={{ width: `${progressPct}%` }}
             />
           </div>
@@ -434,7 +389,7 @@ export function StudySheetViewer({ sheet, mode }: StudySheetViewerProps) {
                 >
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-md bg-[#fff0a6] px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[#4f4200]">
+                      <span className="rounded-md bg-[#ffef9f] px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[#4f4200]">
                         {sec.tag || "Concept"}
                       </span>
                       {isMastered && (
@@ -444,7 +399,7 @@ export function StudySheetViewer({ sheet, mode }: StudySheetViewerProps) {
                         </span>
                       )}
                     </div>
-                    <h2 className="mt-1.5 text-lg font-bold text-[#1f2421]">{sec.heading}</h2>
+                    <h3 className="mt-1.5 text-lg font-bold text-[#1f2421]">{sec.heading}</h3>
                   </div>
 
                   <div className="no-print flex shrink-0 items-center gap-2">
@@ -456,8 +411,8 @@ export function StudySheetViewer({ sheet, mode }: StudySheetViewerProps) {
                       }}
                       className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
                         isSpeaking
-                          ? "border-[#6f8f72] bg-[#e7efe8] text-[#4f6b52]"
-                          : "border-[#dcd5c8] bg-white text-[#1f2421] hover:bg-[#faf8f3]"
+                          ? "border-[#5d7f61] bg-[#e9f0ea] text-[#4a684e]"
+                          : "border-[#dfd8cc] bg-white text-[#1f2421] hover:bg-[#faf7f2]"
                       }`}
                     >
                       {isSpeaking ? (
@@ -467,12 +422,12 @@ export function StudySheetViewer({ sheet, mode }: StudySheetViewerProps) {
                         </>
                       ) : (
                         <>
-                          <Volume2 className="h-3.5 w-3.5 text-[#4f6b52]" />
+                          <Volume2 className="h-3.5 w-3.5 text-[#5d7f61]" />
                           Listen
                         </>
                       )}
                     </button>
-                    <span className="rounded-lg border border-[#dcd5c8] bg-[#fcfaf6] p-1.5 text-[#5f6761]">
+                    <span className="rounded-lg border border-[#dfd8cc] bg-[#faf7f2] p-1.5 text-[#616862]">
                       {isOpen ? (
                         <ChevronUp className="h-4 w-4" />
                       ) : (
@@ -483,18 +438,18 @@ export function StudySheetViewer({ sheet, mode }: StudySheetViewerProps) {
                 </div>
 
                 <div
-                  className={`print-force-open mt-4 border-t border-dashed border-[#dcd5c8] pt-4 ${
+                  className={`print-force-open mt-4 border-t border-dashed border-[#dfd8cc] pt-4 ${
                     isOpen ? "block" : "hidden"
                   }`}
                 >
                   {safeSvg && (
-                    <div className="mb-4 rounded-xl border border-[#dcd5c8] bg-[#fcfaf6] p-3.5 text-center">
+                    <div className="mb-4 rounded-xl border border-[#dfd8cc] bg-[#faf7f2] p-3.5 text-center">
                       <div
                         className="svg-frame"
                         dangerouslySetInnerHTML={{ __html: safeSvg }}
                       />
                       {sec.diagram_caption && (
-                        <p className="mt-2 text-xs text-[#5f6761]">{sec.diagram_caption}</p>
+                        <p className="mt-2 text-xs text-[#616862]">{sec.diagram_caption}</p>
                       )}
                     </div>
                   )}
@@ -510,7 +465,7 @@ export function StudySheetViewer({ sheet, mode }: StudySheetViewerProps) {
                       {sec.key_terms.map((t, idx) => (
                         <div
                           key={idx}
-                          className="rounded-xl border border-[#dcd5c8] bg-[#faf8f3] p-3 text-sm"
+                          className="rounded-xl border border-[#dfd8cc] bg-[#faf7f2] p-3 text-sm"
                         >
                           <span className="term-highlight">{t.term}</span>
                           <p className="mt-1 text-[#1f2421]/90">{t.definition}</p>
@@ -524,7 +479,7 @@ export function StudySheetViewer({ sheet, mode }: StudySheetViewerProps) {
                       {sec.formulas_or_rules.map((formula, idx) => (
                         <div
                           key={idx}
-                          className="rounded-lg border-l-4 border-[#6f8f72] bg-[#f4f1ea] px-3 py-2 font-mono text-[13px] text-[#1f2421]"
+                          className="rounded-lg border-l-4 border-[#5d7f61] bg-[#f4f1ea] px-3 py-2 font-mono text-[13px] text-[#1f2421]"
                         >
                           {formula}
                         </div>
@@ -542,12 +497,12 @@ export function StudySheetViewer({ sheet, mode }: StudySheetViewerProps) {
                     </div>
                   )}
 
-                  <label className="no-print mt-4 inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#4f6b52]">
+                  <label className="no-print mt-4 inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#5d7f61]">
                     <input
                       type="checkbox"
                       checked={isMastered}
                       onChange={() => toggleMastered(sec.id)}
-                      className="h-4 w-4 rounded accent-[#4f6b52] cursor-pointer"
+                      className="h-4 w-4 rounded accent-[#5d7f61] cursor-pointer"
                     />
                     Mark section mastered
                   </label>
@@ -569,16 +524,16 @@ export function StudySheetViewer({ sheet, mode }: StudySheetViewerProps) {
                   ? Math.round((correctCount / sheet.quiz.length) * 100)
                   : 0}
                 %)
-                <span className="ml-2 text-xs font-normal text-[#5f6761]">
+                <span className="ml-2 text-xs font-normal text-[#616862]">
                   ({answeredCount} of {sheet.quiz.length} answered)
                 </span>
               </div>
               <button
                 type="button"
                 onClick={handleRetakeQuiz}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#dcd5c8] bg-white px-3 py-1.5 text-xs font-semibold text-[#1f2421] hover:bg-[#faf8f3] cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#dfd8cc] bg-white px-3 py-1.5 text-xs font-semibold text-[#1f2421] hover:bg-[#faf7f2] cursor-pointer"
               >
-                <RotateCcw className="h-3.5 w-3.5 text-[#4f6b52]" />
+                <RotateCcw className="h-3.5 w-3.5 text-[#5d7f61]" />
                 Retake Quiz
               </button>
             </div>
@@ -590,7 +545,7 @@ export function StudySheetViewer({ sheet, mode }: StudySheetViewerProps) {
 
             return (
               <div key={q.id} className="study-card p-5 sm:p-6">
-                <div className="text-xs font-bold uppercase tracking-wide text-[#4f6b52]">
+                <div className="text-xs font-bold uppercase tracking-wide text-[#5d7f61]">
                   Question {idx + 1}
                 </div>
                 <h3 className="mt-1.5 mb-3 text-base font-bold text-[#1f2421]">
@@ -603,7 +558,7 @@ export function StudySheetViewer({ sheet, mode }: StudySheetViewerProps) {
                     const isWrongChoice = isAnswered && chosen === oi && !isCorrect;
 
                     let stateClasses =
-                      "border-[#dcd5c8] bg-[#fcfbf8] hover:border-[#6f8f72] hover:bg-[#f7faf7]";
+                      "border-[#dfd8cc] bg-[#fcfbf8] hover:border-[#5d7f61] hover:bg-[#f4f8f4]";
                     if (isAnswered) {
                       if (isCorrect) {
                         stateClasses =
@@ -611,7 +566,7 @@ export function StudySheetViewer({ sheet, mode }: StudySheetViewerProps) {
                       } else if (isWrongChoice) {
                         stateClasses = "border-[#c94a4a] bg-[#fdecec] text-[#7c2222]";
                       } else {
-                        stateClasses = "border-[#dcd5c8] bg-[#fcfbf8] opacity-70";
+                        stateClasses = "border-[#dfd8cc] bg-[#fcfbf8] opacity-70";
                       }
                     }
 
@@ -632,7 +587,7 @@ export function StudySheetViewer({ sheet, mode }: StudySheetViewerProps) {
                 </div>
 
                 {isAnswered && (
-                  <div className="mt-3 rounded-lg border-l-4 border-[#6f8f72] bg-[#f5f2eb] px-3.5 py-2.5 text-xs leading-relaxed text-[#1f2421]">
+                  <div className="mt-3 rounded-lg border-l-4 border-[#5d7f61] bg-[#f5f2eb] px-3.5 py-2.5 text-xs leading-relaxed text-[#1f2421]">
                     <strong>Explanation: </strong>
                     {q.explanation}
                   </div>

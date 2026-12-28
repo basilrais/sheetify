@@ -8,5 +8,9 @@ export async function GET() {
       process.env.NEXT_PUBLIC_SUPABASE_URL &&
         process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
     ),
+    waitlistConfigured: Boolean(
+      process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
+        process.env.SUPABASE_SECRET_KEY?.trim()
+    ),
   });
 }

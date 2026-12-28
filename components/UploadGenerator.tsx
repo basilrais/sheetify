@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { FileUp, Loader2, ShieldCheck, Sparkles, AlertCircle } from "lucide-react";
 import { MAX_UPLOAD_BYTES } from "@/lib/study-sheet-schema";
-import type { StudySheetRecord, UsageSummary } from "@/types/study-sheet";
+import { PENDING_GUEST_SHEET_KEY } from "@/lib/constants";
+import type { StudySheetContent, StudySheetRecord, UsageSummary } from "@/types/study-sheet";
 
 interface UploadGeneratorProps {
   usage: UsageSummary;
@@ -70,14 +71,16 @@ export function UploadGenerator({ usage, geminiConfigured }: UploadGeneratorProp
         body: formData,
       });
 
-      if (res.status === 401) {
-        router.push("/login?next=/dashboard");
-        return;
-      }
-
       const data = (await res.json().catch(() => ({}))) as {
         error?: string;
-        sheet?: StudySheetRecord;
+        saved?: boolean;
+        sheet?:
+          | StudySheetRecord
+          | (StudySheetContent & {
+              source_filename?: string | null;
+              source_mime_type?: string | null;
+              source_size_bytes?: number | null;
+            });
       };
 
       if (!res.ok || !data.sheet) {
@@ -85,9 +88,30 @@ export function UploadGenerator({ usage, geminiConfigured }: UploadGeneratorProp
         return;
       }
 
-      setStatusText("Saved to your library! Opening study sheet…");
-      router.push(`/sheets/${data.sheet.id}`);
-      router.refresh();
+      if ("id" in data.sheet && typeof data.sheet.id === "string") {
+        setStatusText("Saved to your library! Opening study sheet…");
+        router.push(`/sheets/${data.sheet.id}`);
+        router.refresh();
+        return;
+      }
+
+      // Session expired during generation: preserve sheet and redirect to sign in to save
+      sessionStorage.setItem(
+        PENDING_GUEST_SHEET_KEY,
+        JSON.stringify({
+          sheet: {
+            title: data.sheet.title,
+            subject: data.sheet.subject,
+            estimated_read_minutes: data.sheet.estimated_read_minutes,
+            sections: data.sheet.sections,
+            quiz: data.sheet.quiz,
+          },
+          source_filename: data.sheet.source_filename ?? file.name,
+          source_mime_type: data.sheet.source_mime_type ?? file.type,
+          source_size_bytes: data.sheet.source_size_bytes ?? file.size,
+        })
+      );
+      router.push("/login?next=/dashboard?save=pending");
     } catch {
       setErrorText("Network error while generating your study sheet. Please try again.");
     } finally {

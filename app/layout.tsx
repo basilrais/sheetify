@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Sheetify — Visual Study Sheets SaaS",
+  title: "Sheetify — Turn Any Notes Into a Visual Study Sheet",
   description:
-    "Turn any PDF, slides, or photo of handwritten notes into structured study sheets with custom SVG diagrams, audio narration, mastery tracking, and active recall quizzes.",
+    "Upload a photo or PDF. Get clean diagrams, a quick quiz, and read-aloud audio.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
